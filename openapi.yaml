@@ -1,0 +1,412 @@
+openapi: 3.0.3
+info:
+  title: Ta3lmi API
+  description: API complète pour la plateforme éducative tunisienne Ta3lmi
+  version: 1.0.0
+  contact:
+    email: support@ta3lmi.tn
+  license:
+    name: Proprietary
+
+servers:
+  - url: http://localhost:5000/api
+    description: Development
+  - url: https://ta3lmi-production.up.railway.app/api
+    description: Production
+
+tags:
+  - name: Auth
+    description: Authentification et gestion utilisateurs
+  - name: Courses
+    description: Gestion des cours
+  - name: AI
+    description: Agent IA éducatif
+  - name: Dashboard
+    description: Dashboards par rôle
+  - name: Live
+    description: Sessions live
+  - name: Quizzes
+    description: Quizz interactifs
+  - name: Forum
+    description: Forum de discussion
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Inscription nouvel utilisateur
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, nom, role]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 6
+                nom:
+                  type: string
+                prenom:
+                  type: string
+                role:
+                  type: string
+                  enum: [ELEVE, PARENT, ENSEIGNANT, ADMIN]
+                classe:
+                  type: string
+                parentId:
+                  type: string
+      responses:
+        '201':
+          description: Utilisateur créé avec succès
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+                  token:
+                    type: string
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Connexion utilisateur
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+                rememberMe:
+                  type: boolean
+      responses:
+        '200':
+          description: Connexion réussie
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+                  token:
+                    type: string
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Obtenir profil utilisateur connecté
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Profil utilisateur
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+
+  /courses:
+    get:
+      tags: [Courses]
+      summary: Liste des cours
+      parameters:
+        - name: niveau
+          in: query
+          schema:
+            type: string
+            enum: [PRIMAIRE, COLLEGE, LYCEE]
+        - name: matiere
+          in: query
+          schema:
+            type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: Liste des cours
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  courses:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Course'
+                  total:
+                    type: integer
+
+    post:
+      tags: [Courses]
+      summary: Créer un cours (enseignant)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseInput'
+      responses:
+        '201':
+          description: Cours créé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Course'
+
+  /courses/{id}:
+    get:
+      tags: [Courses]
+      summary: Détails d'un cours
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Détails du cours
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Course'
+
+  /ai/chat:
+    post:
+      tags: [AI]
+      summary: Envoyer un message à l'agent IA
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message:
+                  type: string
+                context:
+                  type: object
+                  properties:
+                    courseId:
+                      type: string
+                    quizId:
+                      type: string
+      responses:
+        '200':
+          description: Réponse de l'IA
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  response:
+                    type: string
+
+  /dashboard/eleve:
+    get:
+      tags: [Dashboard]
+      summary: Dashboard élève
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Données dashboard élève
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  progress:
+                    type: array
+                  recentCourses:
+                    type: array
+                  stats:
+                    type: object
+
+  /live:
+    get:
+      tags: [Live]
+      summary: Liste des sessions live
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Sessions live
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LiveSession'
+
+  /live/{id}/join:
+    post:
+      tags: [Live]
+      summary: Rejoindre une session live
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Token LiveKit
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  session:
+                    $ref: '#/components/schemas/LiveSession'
+                  token:
+                    type: string
+                  serverUrl:
+                    type: string
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        nom:
+          type: string
+        prenom:
+          type: string
+        role:
+          type: string
+          enum: [ELEVE, PARENT, ENSEIGNANT, ADMIN]
+        classe:
+          type: string
+        photoUrl:
+          type: string
+        points:
+          type: integer
+        badges:
+          type: array
+        createdAt:
+          type: string
+          format: date-time
+
+    Course:
+      type: object
+      properties:
+        id:
+          type: string
+        titre:
+          type: string
+        niveau:
+          type: string
+          enum: [PRIMAIRE, COLLEGE, LYCEE]
+        matiere:
+          type: string
+        description:
+          type: string
+        videoUrl:
+          type: string
+        pdfUrl:
+          type: string
+        magazineUrl:
+          type: string
+        thumbnail:
+          type: string
+        viewsCount:
+          type: integer
+        duration:
+          type: integer
+        enseignant:
+          $ref: '#/components/schemas/User'
+        createdAt:
+          type: string
+          format: date-time
+
+    CourseInput:
+      type: object
+      required: [titre, niveau, matiere, description]
+      properties:
+        titre:
+          type: string
+        niveau:
+          type: string
+        matiere:
+          type: string
+        description:
+          type: string
+        videoUrl:
+          type: string
+        pdfUrl:
+          type: string
+        magazineUrl:
+          type: string
+        thumbnail:
+          type: string
+        duration:
+          type: integer
+
+    LiveSession:
+      type: object
+      properties:
+        id:
+          type: string
+        courseId:
+          type: string
+        titre:
+          type: string
+        description:
+          type: string
+        scheduledAt:
+          type: string
+          format: date-time
+        duration:
+          type: integer
+        status:
+          type: string
+          enum: [scheduled, live, ended]
+        participants:
+          type: integer
+        recordingUrl:
+          type: string

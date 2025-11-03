@@ -1,0 +1,99 @@
+version: '3.8'
+
+services:
+  # MySQL Database
+  mysql:
+    image: mysql:8.0
+    container_name: ta3lmi-mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root_password
+      MYSQL_DATABASE: ta3lmi
+      MYSQL_USER: ta3lmi_user
+      MYSQL_PASSWORD: ta3lmi_pass
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - ta3lmi-network
+
+  # Redis
+  redis:
+    image: redis:7-alpine
+    container_name: ta3lmi-redis
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - ta3lmi-network
+
+  # LiveKit Server
+  livekit:
+    image: livekit/livekit-server:latest
+    container_name: ta3lmi-livekit
+    restart: always
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+    environment:
+      - LIVEKIT_KEYS=APIxxxxxxxx:secretxxxxxxxxx
+    volumes:
+      - ./livekit.yaml:/livekit.yaml
+    command: --config /livekit.yaml
+    networks:
+      - ta3lmi-network
+
+  # Backend API
+  backend:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: ta3lmi-backend
+    restart: always
+    ports:
+      - "5000:5000"
+    environment:
+      - DATABASE_URL=mysql://ta3lmi_user:ta3lmi_pass@mysql:3306/ta3lmi
+      - REDIS_URL=redis://redis:6379
+      - JWT_SECRET=your-super-secret-jwt-key-change-this
+      - NODE_ENV=development
+      - PORT=5000
+    depends_on:
+      - mysql
+      - redis
+    networks:
+      - ta3lmi-network
+    volumes:
+      - ./server:/app
+      - /app/node_modules
+
+  # Frontend
+  frontend:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    container_name: ta3lmi-frontend
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - VITE_API_URL=http://localhost:5000/api
+      - VITE_LIVEKIT_URL=ws://localhost:7880
+    depends_on:
+      - backend
+    networks:
+      - ta3lmi-network
+    volumes:
+      - ./client:/app
+      - /app/node_modules
+
+volumes:
+  mysql_data:
+  redis_data:
+
+networks:
+  ta3lmi-network:
+    driver: bridge

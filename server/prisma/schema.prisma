@@ -1,0 +1,211 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  passwordHash  String   @map("password_hash")
+  role          Role     @default(ELEVE)
+  nom           String
+  prenom        String?
+  classe        String?
+  parentId      String?  @map("parent_id")
+  photoUrl      String?  @map("photo_url")
+  points        Int      @default(0)
+  badges        Json?    @default("[]")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  parent           User?          @relation("ParentChildren", fields: [parentId], references: [id], onDelete: SetNull)
+  children         User[]         @relation("ParentChildren")
+  coursesCreated   Course[]       @relation("CoursesCreated")
+  subscriptions    Subscription[]
+  progress         Progress[]
+  forumPosts       ForumPost[]
+  liveSessions     LiveSession[]
+
+  @@index([email])
+  @@index([role])
+  @@index([parentId])
+  @@map("users")
+}
+
+enum Role {
+  ELEVE
+  PARENT
+  ENSEIGNANT
+  ADMIN
+}
+
+model Course {
+  id              String   @id @default(uuid())
+  titre           String
+  niveau          Niveau
+  matiere         String
+  description     String   @db.Text
+  enseignantId    String   @map("enseignant_id")
+  videoUrl        String?  @map("video_url")
+  pdfUrl          String?  @map("pdf_url")
+  magazineUrl     String?  @map("magazine_url")
+  quizId          String?  @map("quiz_id")
+  viewsCount      Int      @default(0) @map("views_count")
+  thumbnail       String?
+  duration        Int?     // durée en secondes
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  enseignant   User         @relation("CoursesCreated", fields: [enseignantId], references: [id], onDelete: Cascade)
+  quiz         Quiz?        @relation(fields: [quizId], references: [id])
+  progress     Progress[]
+  forumPosts   ForumPost[]
+  liveSessions LiveSession[]
+
+  @@index([niveau])
+  @@index([matiere])
+  @@index([enseignantId])
+  @@map("courses")
+}
+
+enum Niveau {
+  PRIMAIRE
+  COLLEGE
+  LYCEE
+}
+
+model Quiz {
+  id        String   @id @default(uuid())
+  titre     String
+  questions Json     // [{question, options: [], correctAnswer, points}]
+  courseId  String?  @map("course_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  courses  Course[]
+  progress Progress[]
+
+  @@map("quizzes")
+}
+
+model Subscription {
+  id        String           @id @default(uuid())
+  userId    String           @map("user_id")
+  plan      SubscriptionPlan @default(GRATUIT)
+  status    SubStatus        @default(ACTIVE)
+  startDate DateTime         @default(now()) @map("start_date")
+  endDate   DateTime?        @map("end_date")
+  amount    Float?
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+  @@map("subscriptions")
+}
+
+enum SubscriptionPlan {
+  GRATUIT
+  MENSUEL
+  ANNUEL
+  INSTITUTIONNEL
+}
+
+enum SubStatus {
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
+model Progress {
+  id          String    @id @default(uuid())
+  userId      String    @map("user_id")
+  courseId    String?   @map("course_id")
+  quizId      String?   @map("quiz_id")
+  score       Float?
+  timeSpent   Int?      @map("time_spent") // en secondes
+  completed   Boolean   @default(false)
+  completedAt DateTime? @map("completed_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course Course? @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  quiz   Quiz?   @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([courseId])
+  @@map("progress")
+}
+
+model ForumPost {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  courseId    String   @map("course_id")
+  content     String   @db.Text
+  replies     Json?    @default("[]") // [{userId, content, createdAt}]
+  likesCount  Int      @default(0) @map("likes_count")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([courseId])
+  @@index([userId])
+  @@map("forum_posts")
+}
+
+model LiveSession {
+  id            String    @id @default(uuid())
+  courseId      String    @map("course_id")
+  enseignantId  String    @map("enseignant_id")
+  titre         String
+  description   String?   @db.Text
+  scheduledAt   DateTime  @map("scheduled_at")
+  duration      Int?      // durée prévue en minutes
+  recordingUrl  String?   @map("recording_url")
+  roomName      String?   @map("room_name") // LiveKit room name
+  status        String    @default("scheduled") // scheduled, live, ended
+  participants  Int       @default(0)
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  course     Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  enseignant User   @relation(fields: [enseignantId], references: [id], onDelete: Cascade)
+
+  @@index([courseId])
+  @@index([enseignantId])
+  @@index([scheduledAt])
+  @@map("live_sessions")
+}
+
+model Stats {
+  id            String   @id @default(uuid())
+  videosCount   Int      @default(50000) @map("videos_count")
+  liveCount     Int      @default(450) @map("live_count")
+  teachersCount Int      @default(280) @map("teachers_count")
+  studentsCount Int      @default(300000) @map("students_count")
+  lessonsCount  Int      @default(50000) @map("lessons_count")
+  staffCount    Int      @default(150) @map("staff_count")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@map("stats")
+}
+
+model ChatHistory {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  message   String   @db.Text
+  response  String   @db.Text
+  context   Json?    // {courseId, quizId, etc.}
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("chat_history")
+}

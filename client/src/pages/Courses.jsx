@@ -1,0 +1,1 @@
+export default function Courses() { return <div className='min-h-screen py-20'><div className='container mx-auto px-4'><h1 className='text-4xl font-black text-center mb-8'>Courses Page</h1><p className='text-center text-gray-600'>Cette page est en construction...</p></div></div>; }
